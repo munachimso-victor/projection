@@ -6,6 +6,7 @@ and needs no key. Used by the "Find by title" tab as an alternative to websites.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -44,6 +45,17 @@ def _text(value: object) -> str:
     return "" if text.lower() == "null" else text
 
 
+# Some "plain" lyrics were uploaded with karaoke timing left in: <00:01.44> or [00:01.44].
+_TIMESTAMP_RE = re.compile(r"[<\[]\d{1,2}:\d{2}(?:[.:]\d{1,3})?[>\]]")
+
+
+def _strip_timestamps(lyrics: str) -> str:
+    if not _TIMESTAMP_RE.search(lyrics):
+        return lyrics
+    lines = [" ".join(_TIMESTAMP_RE.sub(" ", line).split()) for line in lyrics.splitlines()]
+    return "\n".join(lines).strip()
+
+
 def _same(a: str, b: str) -> bool:
     return " ".join(a.lower().split()) == " ".join(b.lower().split())
 
@@ -75,7 +87,7 @@ def search_songs(
     for hit in hits:
         if not isinstance(hit, dict) or hit.get("instrumental"):
             continue
-        lyrics = (hit.get("plainLyrics") or "").strip()
+        lyrics = _strip_timestamps((hit.get("plainLyrics") or "").strip())
         if len(lyrics) < settings.min_lyrics_chars:
             continue
         # The same lyrics are often stored once per album release; show them once.
