@@ -12,7 +12,7 @@ let ewImportAvailable = false;
 let ewDefaultDataDir = "";
 let translatedActive = false;
 let inputMode = "search";
-/** Last title this app put in the "Find by title" box (so user edits are never overwritten). */
+/** Last title this app put in the "Check open database" title box (so user edits are never overwritten). */
 let titleAutoFill = "";
 let lastTitleResults = [];
 /** Counts fetches so a slow reply for an earlier click cannot overwrite a later one. */
@@ -253,7 +253,7 @@ function selectLink(item, liEl) {
     fetchSeq += 1; // abandon any fetch still in flight for a previous link
     resetLyricsPanel(INPUT_MODES.search.empty);
     $("fetch-status").textContent =
-      "This site blocks the app. Open it in your browser, copy the lyrics, then use the Paste tab. Or try Find by title.";
+      "This site blocks the app. Open it in your browser, copy the lyrics, then use the Have the lyrics? tab. Or try Check open database.";
     return;
   }
   fetchLyrics(item.link);
@@ -415,7 +415,7 @@ async function runTitleSearch() {
     } else {
       status.textContent = artist
         ? "No match. Check the spelling, or try without the artist."
-        : "No match. Check the spelling, or go back to Search snippet.";
+        : "No match. Check the spelling, or go back to the Know a line? tab.";
       status.className = "status error";
     }
   } catch (err) {
@@ -557,7 +557,7 @@ async function fetchLyrics(url) {
     if (seq !== fetchSeq) return;
     status.textContent = err.message;
     status.className = "status error";
-    resetLyricsPanel("Fetch failed. Try another link, or use Find by title.");
+    resetLyricsPanel("Fetch failed. Try another link, or use Check open database.");
   }
 }
 

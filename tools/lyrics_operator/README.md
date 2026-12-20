@@ -2,8 +2,8 @@
 
 Paste a snippet -> identify songs -> fetch lyrics -> copy / download / import to EasyWorship.
 
-Three ways to get lyrics in: **Search snippet** (find lyric pages from a line of the song; sites that block the app are
-listed last and greyed out), **Paste lyrics**, and **Find by title** (look the song up by title and optional artist in
+Three ways to get lyrics in: **Know a line?** (find lyric pages from a line of the song; sites that block the app are
+listed last and greyed out), **Have the lyrics?**, and **Check open database** (look the song up by title and optional artist in
 the LRCLIB database, for when no link works).
 
 ## Components
