@@ -52,6 +52,37 @@ def _search_hits(query: str, max_results: int) -> list[dict]:
     raise SearchUnavailable("the search engines returned nothing; try again")
 
 
+def engine_report(snippet: str) -> list[dict]:
+    """What each engine returns for a search, for checking a deployment."""
+    from urllib.parse import urlparse  # noqa: PLC0415
+
+    query = _search_query(snippet)
+    report = []
+    for engine in (*_ENGINES, "duckduckgo", "brave", "google", "mojeek"):
+        try:
+            hits = list(DDGS().text(query, max_results=30, backend=engine))
+            error = ""
+        except Exception as exc:  # noqa: BLE001
+            hits, error = [], f"{type(exc).__name__}: {exc}"[:200]
+        urls = [(h.get("href") or "") for h in hits]
+        report.append(
+            {
+                "engine": engine,
+                "results": len(hits),
+                "kept": sum(
+                    1
+                    for h in hits
+                    if (u := h.get("href") or "")
+                    and not should_skip_url(u)
+                    and (is_lyric_host(u) or looks_like_lyrics_page(u, h.get("title") or ""))
+                ),
+                "error": error,
+                "hosts": [urlparse(u).netloc for u in urls[:12]],
+            }
+        )
+    return report
+
+
 def _search_query(snippet: str) -> str:
     cleaned = " ".join(snippet.split())
     return f"{cleaned} lyrics song"

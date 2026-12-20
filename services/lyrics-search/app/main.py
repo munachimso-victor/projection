@@ -69,6 +69,14 @@ def identify(body: IdentifyRequest) -> IdentifyResponse:
     )
 
 
+@app.get("/v1/search-check")
+def search_check(q: str = "amazing grace how sweet the sound") -> dict:
+    """Diagnostic: what each search engine returns from wherever this is running."""
+    from app.providers.duckduckgo_identify import engine_report  # noqa: PLC0415
+
+    return {"query": q, "engines": engine_report(q)}
+
+
 @app.post("/v1/lyrics/fetch", response_model=FetchLyricsResponse)
 def fetch_lyrics(body: FetchLyricsRequest) -> FetchLyricsResponse:
     try:
