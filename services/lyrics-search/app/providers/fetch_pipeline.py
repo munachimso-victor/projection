@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from fastapi import HTTPException
 
 from app.config import Settings
-from app.lyrics_spacing import normalize_slide_spacing
+from app.structure import format_lyrics
 from app.models import FetchLyricsRequest, FetchLyricsResponse, Provenance
 from app.providers import gemini_url_extract, genius_lyrics
 
@@ -22,15 +22,19 @@ def _is_genius(url: str) -> bool:
 
 
 def _fetch_response(
+    settings: Settings,
     title: str,
     author: str,
     lyrics_plain: str,
     provenance: Provenance,
 ) -> FetchLyricsResponse:
+    formatted = format_lyrics(lyrics_plain, settings)
     return FetchLyricsResponse(
         title=title,
         author=author,
-        lyrics_plain=normalize_slide_spacing(lyrics_plain),
+        lyrics_plain=formatted.lyrics_plain,
+        lyrics_no_repeats=formatted.lyrics_no_repeats,
+        breaks_added=formatted.breaks_added,
         provenance=provenance,
     )
 
@@ -76,6 +80,7 @@ def _try_gemini_url_extract(
     result = gemini_url_extract.fetch_lyrics_from_url(url, settings)
     if isinstance(result, gemini_url_extract.UrlExtractResult):
         return _fetch_response(
+            settings,
             result.title,
             result.artist,
             result.lyrics_plain,
@@ -104,6 +109,7 @@ def _fetch_by_url(url: str, settings: Settings) -> FetchLyricsResponse:
         result = genius_lyrics.fetch_lyrics_by_url(url, settings)
         if isinstance(result, genius_lyrics.GeniusLyricsResult):
             return _fetch_response(
+            settings,
                 result.title,
                 result.artist,
                 result.lyrics_plain,
@@ -119,6 +125,7 @@ def _fetch_by_url(url: str, settings: Settings) -> FetchLyricsResponse:
     result = gemini_url_extract.fetch_lyrics_from_url(url, settings)
     if isinstance(result, gemini_url_extract.UrlExtractResult):
         return _fetch_response(
+            settings,
             result.title,
             result.artist,
             result.lyrics_plain,

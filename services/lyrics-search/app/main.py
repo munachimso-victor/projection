@@ -6,7 +6,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.lyrics_spacing import normalize_slide_spacing
+from app.lyrics_spacing import needs_structure, normalize_slide_spacing
+from app.structure import format_lyrics
 from app.models import (
     FetchLyricsRequest,
     FetchLyricsResponse,
@@ -15,8 +16,11 @@ from app.models import (
     IdentifyResponse,
     NormalizeLyricsRequest,
     NormalizeLyricsResponse,
+    TitleSearchRequest,
+    TitleSearchResponse,
+    TitleSearchResult,
 )
-from app.providers import identify_pipeline
+from app.providers import identify_pipeline, lrclib
 from app.providers.fetch_pipeline import fetch_lyrics as fetch_lyrics_pipeline
 
 app = FastAPI(
@@ -75,8 +79,37 @@ def fetch_lyrics(body: FetchLyricsRequest) -> FetchLyricsResponse:
         raise HTTPException(status_code=502, detail=f"fetch failed: {exc}") from exc
 
 
+@app.post("/v1/lyrics/by-title", response_model=TitleSearchResponse)
+def lyrics_by_title(body: TitleSearchRequest) -> TitleSearchResponse:
+    """Look a song up by title (artist optional) in LRCLIB; no web page or Gemini involved."""
+    found = lrclib.search_songs(body.title, body.artist, settings)
+    if isinstance(found, lrclib.LrclibFailure):
+        raise HTTPException(status_code=502, detail=f"title search failed: {found.error}")
+    results = []
+    for song in found:
+        # No Gemini here: a search can return 20 versions and only one gets used.
+        # Versions that need verse breaks carry lyrics_raw and are fixed when picked.
+        lyrics = normalize_slide_spacing(song.lyrics_plain)
+        results.append(
+            TitleSearchResult(
+                id=song.id,
+                title=song.title,
+                artist=song.artist,
+                album=song.album,
+                line_count=sum(1 for line in lyrics.splitlines() if line.strip()),
+                lyrics_plain=lyrics,
+                lyrics_no_repeats=normalize_slide_spacing(song.lyrics_plain, remove_repeats=True),
+                lyrics_raw=song.lyrics_plain if needs_structure(song.lyrics_plain) else "",
+            )
+        )
+    return TitleSearchResponse(results=results)
+
+
 @app.post("/v1/lyrics/normalize", response_model=NormalizeLyricsResponse)
 def normalize_lyrics(body: NormalizeLyricsRequest) -> NormalizeLyricsResponse:
+    formatted = format_lyrics(body.lyrics_plain, settings)
     return NormalizeLyricsResponse(
-        lyrics_plain=normalize_slide_spacing(body.lyrics_plain),
+        lyrics_plain=formatted.lyrics_plain,
+        lyrics_no_repeats=formatted.lyrics_no_repeats,
+        breaks_added=formatted.breaks_added,
     )

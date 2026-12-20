@@ -6,7 +6,13 @@ from ddgs import DDGS
 
 from app.config import Settings
 from app.models import SearchLink
-from app.search_parse import host_sort_key, is_lyric_host, should_skip_url
+from app.search_parse import (
+    host_sort_key,
+    is_fetchable,
+    is_lyric_host,
+    looks_like_lyrics_page,
+    should_skip_url,
+)
 
 
 def _search_query(snippet: str) -> str:
@@ -43,10 +49,12 @@ def search_links_from_snippet(
         url = (hit.get("href") or "").strip()
         if not url or url in seen_urls:
             continue
-        if should_skip_url(url) or not is_lyric_host(url):
+        if should_skip_url(url):
+            continue
+        page_title = (hit.get("title") or "").strip() or url
+        if not is_lyric_host(url) and not looks_like_lyrics_page(url, page_title):
             continue
         seen_urls.add(url)
-        page_title = (hit.get("title") or "").strip() or url
         body = (hit.get("body") or "").strip()
         collected.append((search_rank, url, page_title, body))
 
@@ -61,6 +69,8 @@ def search_links_from_snippet(
                 link=url,
                 title=page_title,
                 snippet=body,
+                fetchable=is_fetchable(url),
+                untested=not is_lyric_host(url),
             )
         )
 

@@ -2,6 +2,10 @@
 
 Paste a snippet -> identify songs -> fetch lyrics -> copy / download / import to EasyWorship.
 
+Three ways to get lyrics in: **Search snippet** (find lyric pages from a line of the song; sites that block the app are
+listed last and greyed out), **Paste lyrics**, and **Find by title** (look the song up by title and optional artist in
+the LRCLIB database, for when no link works).
+
 ## Components
 
 | Component | Location | Role |
@@ -124,7 +128,19 @@ Use Python **3.10+** (`pyenv install 3.12.0; pyenv global 3.12.0`).
 
 ---
 
-## Production
+## Production (Vercel)
+
+`index.py` at the repo root is one FastAPI app that does what Caddy did on the VM: it serves the UI at `/`,
+lyrics-search at `/api/*` and lyrics-translate at `/translate/*`, all on one origin. Vercel detects it
+automatically; `requirements.txt` (root) lists what both services need and `vercel.json` sets the time limit
+and leaves the desktop tool, docs and virtualenvs out of the bundle.
+
+- Environment variables to set in Vercel (Preview and Production): `GEMINI_API_KEY`, `GENIUS_ACCESS_TOKEN`.
+  Do not set `GEMINI_MODEL`: both services would read it and the translator would lose its fallback chain.
+- Run the same combined app locally: `uvicorn index:app --port 8080` with those variables in the environment.
+  On `localhost` the UI still points at ports 8000/8100, so type `/api` and `/translate` in the header fields.
+
+## Production (single VM, previous setup)
 
 Single VM (e.g. OCI free tier) with **Caddy** serving the UI and proxying the APIs on one
 origin (`/`, `/api`, `/translate`) — so no CORS and no per-PC URL config. The UI auto-uses

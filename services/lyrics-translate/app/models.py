@@ -14,9 +14,14 @@ class TranslateResponse(BaseModel):
         description="Number of source lines that received a translation line."
     )
     target_lang: str
+    model: str = Field(
+        default="",
+        description="Gemini model that produced the translation (a fallback if the first choice failed).",
+    )
 
 
 class HealthResponse(BaseModel):
     ok: bool
     gemini_configured: bool
     model: str
+    models: list[str] = Field(default_factory=list, description="Fallback chain, in order.")

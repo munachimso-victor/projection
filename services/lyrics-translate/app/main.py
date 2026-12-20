@@ -29,6 +29,7 @@ def healthz() -> HealthResponse:
         ok=True,
         gemini_configured=settings.gemini_configured,
         model=settings.gemini_model,
+        models=settings.gemini_models,
     )
 
 
@@ -42,4 +43,5 @@ def translate(body: TranslateRequest) -> TranslateResponse:
         lyrics_translated=result.lyrics_translated,
         lines_translated=result.lines_translated,
         target_lang=target_lang,
+        model=result.model,
     )

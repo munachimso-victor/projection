@@ -10,10 +10,18 @@ DEFAULT_TRANSLATED_MAX_LINES = 6
 # label (tools/ew_song_writer/songimport.py); emit label slides once that workflow
 # is defined. Keep split_stanzas in sync with lyrics-search/app/lyrics_spacing.py.
 
+_LABEL = (
+    r"(?:verse|chorus|bridge|pre[- ]?chorus|post[- ]?chorus|tag|intro|outro|instrumental"
+    r"|ending|refrain|hook|interlude)(?:\s*\d+)?"
+)
 _SECTION_HEADER_RE = re.compile(
     r"^(?:"
-    r"verse|chorus|bridge|pre-?chorus|tag|intro|outro|instrumental|ending|refrain|hook|interlude"
-    r")(?:\s+\d+)?\s*$",
+    # Bare label, optionally "x2" and/or a trailing colon: "Chorus", "Verse 2:", "Chorus x2"
+    rf"{_LABEL}(?:\s*x\s*\d+)?\s*:?"
+    r"|"
+    # Bracketed label, optionally with a note: "[verse 1]", "(Chorus)", "[Verse 1: Sinach]", "[Chorus x2]"
+    rf"[\[(]\s*{_LABEL}\s*(?:(?:x\s*\d+|[:\-–]).*)?[\])]\s*:?"
+    r")\s*$",
     re.IGNORECASE,
 )
 

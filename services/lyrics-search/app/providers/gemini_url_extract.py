@@ -31,11 +31,12 @@ Rules:
 
 Formatting (important for projection slides):
 - Put each sung line on its own line (do not run many lines together as one paragraph).
-- After every 4 lines of lyrics, insert one blank line (an empty line between blocks).
-- blocks of lines can be less than 4 lines, but not more than 4 lines.
-- Use \\n for line breaks and \\n\\n for blank lines between blocks.
+- Keep the song's stanzas (verse, chorus, bridge) as the page has them: one blank line between stanzas, none inside a stanza. Do not regroup lines into fixed-size blocks, and do not merge or split the page's stanzas.
+- If the page text gives no usable stanza breaks (no blank lines at all, or a blank line after every single line), group the lines into stanzas yourself by the song's structure.
+- Keep repeated sections exactly as many times as the page writes them out. Do not drop or add repeats.
+- Use \\n for line breaks and \\n\\n for the blank line between stanzas.
 - Do not invent section labels like "Section 1", "Section 2", etc. unless that exact label already appears in the page text.
-- Do not renumber or duplicate section headers. If the page has "Chorus" or "Bridge", keep it once as written.
+- Do not renumber or duplicate section headers. If the page has "Chorus" or "Bridge", keep it once as written, on its own line.
 """
 
 _MAX_PAGE_CHARS = 40_000
@@ -52,12 +53,26 @@ class UrlExtractResult:
 class UrlExtractFailure:
     error: str
 
+_BLOCK_TAGS = [
+    "p", "div", "section", "article", "blockquote", "pre", "ul", "ol", "li",
+    "h1", "h2", "h3", "h4", "h5", "h6", "table", "tr",
+]
+
+
 def _html_to_text(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
         tag.decompose()
-    text = soup.get_text("\n", strip=True)
-    text = re.sub(r"\n{3,}", "\n\n", text)
+    # Keep the page's paragraph structure: it is how lyric pages mark stanzas.
+    # A <br> is a line break; block elements start and end a paragraph.
+    for br in soup.find_all("br"):
+        br.insert_before("\n")
+        br.unwrap()  # not replace_with: the parser can nest following text inside a <br>
+    for block in soup.find_all(_BLOCK_TAGS):
+        block.insert_before("\n\n")
+        block.insert_after("\n\n")
+    lines = [" ".join(line.split()) for line in soup.get_text().split("\n")]
+    text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
     return text.strip()
 
 

@@ -15,7 +15,7 @@ class Settings:
     def from_env(cls) -> Settings:
         return cls(
             gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
-            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip(),
+            gemini_model=os.environ.get("GEMINI_MODEL", "gemini-3.1-flash-lite").strip(),
             genius_access_token=os.environ.get("GENIUS_ACCESS_TOKEN", "").strip(),
             min_lyrics_chars=int(os.environ.get("MIN_LYRICS_CHARS", "50")),
         )

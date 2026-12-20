@@ -19,6 +19,7 @@ from app.slides import pack_units, split_stanzas
 class TranslateResult:
     lyrics_translated: str
     lines_translated: int
+    model: str = ""
 
 
 def _unit_for(line: str, lt: LineTranslation) -> List[str]:
@@ -38,9 +39,10 @@ def translate_lyrics(
     if not content_lines:
         return TranslateResult(lyrics_translated="", lines_translated=0)
 
-    translations = translate_lines(content_lines, settings, target_lang)
-    if isinstance(translations, TranslateFailure):
-        return translations
+    result = translate_lines(content_lines, settings, target_lang)
+    if isinstance(result, TranslateFailure):
+        return result
+    translations = result.lines
 
     max_lines = max(2, settings.translated_max_lines)
     slides: List[str] = []
@@ -62,4 +64,5 @@ def translate_lyrics(
     return TranslateResult(
         lyrics_translated="\n\n".join(slides),
         lines_translated=translated_count,
+        model=result.model,
     )

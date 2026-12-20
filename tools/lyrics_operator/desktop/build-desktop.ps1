@@ -85,6 +85,7 @@ if (Test-Path $distDir) {
 $ew = Join-Path $LocalDesktop "dist\LyricsOperator\ew_song_writer"
 New-Item -ItemType Directory -Force -Path $ew | Out-Null
 Copy-Item (Join-Path $LocalEw "songimport.py") $ew -Force
+Copy-Item (Join-Path $LocalDesktop "Run-LyricsOperator.cmd") (Join-Path $LocalDesktop "dist\LyricsOperator\Run-LyricsOperator.cmd") -Force
 
 $Exe = Join-Path $LocalDesktop "dist\LyricsOperator\LyricsOperator.exe"
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Build failed - missing $Exe" }
@@ -99,8 +100,13 @@ Write-Host ""
 Write-Host "OK: $Exe"
 Write-Host "    Modified: $($exeItem.LastWriteTime)"
 Write-Host ""
+Write-Host "Portable copy: zip the entire folder (not the whole repo):"
+Write-Host "  $distDir"
+Write-Host "  Must include LyricsOperator.exe, _internal\, ew_song_writer\, Run-LyricsOperator.cmd"
+Write-Host ""
 Write-Host "Run (cloud UI baked in - no env vars needed):"
 Write-Host ('  & "' + $Exe + '"')
+Write-Host "  Or double-click Run-LyricsOperator.cmd (shows errors if startup fails)"
 Write-Host ""
 Write-Host "Startup should show:"
 Write-Host "  Build:         ew-data-dir-2026-06-13"

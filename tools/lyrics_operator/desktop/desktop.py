@@ -151,4 +151,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        import traceback
+
+        traceback.print_exc()
+        if getattr(sys, "frozen", False):
+            print()
+            input("Press Enter to close...")
+        raise

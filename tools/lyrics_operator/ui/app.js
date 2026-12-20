@@ -2,6 +2,7 @@ const STORAGE_KEY = "lyrics_operator_api_base";
 const TRANSLATE_KEY = "lyrics_operator_translate_base";
 const LOCAL_IMPORT_KEY = "lyrics_operator_local_import";
 const EW_DATA_KEY = "lyrics_operator_ew_data_dir";
+const REMOVE_REPEATS_KEY = "lyrics_operator_remove_repeats";
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,6 +12,11 @@ let ewImportAvailable = false;
 let ewDefaultDataDir = "";
 let translatedActive = false;
 let inputMode = "search";
+/** Last title this app put in the "Find by title" box (so user edits are never overwritten). */
+let titleAutoFill = "";
+let lastTitleResults = [];
+/** Counts fetches so a slow reply for an earlier click cannot overwrite a later one. */
+let fetchSeq = 0;
 
 function initLocalImportFromQuery() {
   const q = new URLSearchParams(location.search).get("localImport");
@@ -80,7 +86,37 @@ function saveTranslateBase() {
 function activeLyricsText() {
   if (!lastFetch) return "";
   if (translatedActive && lastFetch.lyrics_translated) return lastFetch.lyrics_translated;
-  return lastFetch.lyrics_plain || "";
+  return baseLyricsText();
+}
+
+/** Untranslated lyrics, with repeated sections removed when the checkbox is on. */
+function baseLyricsText() {
+  if (!lastFetch) return "";
+  return pickRepeats(lastFetch);
+}
+
+function pickRepeats(item) {
+  if ($("remove-repeats").checked && item.lyrics_no_repeats) return item.lyrics_no_repeats;
+  return item.lyrics_plain || "";
+}
+
+function countLines(text) {
+  return text.split("\n").filter((line) => line.trim()).length;
+}
+
+function onRemoveRepeatsChange() {
+  localStorage.setItem(REMOVE_REPEATS_KEY, $("remove-repeats").checked ? "1" : "0");
+  if (lastTitleResults.length) renderTitleResults(lastTitleResults);
+  if (!lastFetch) return;
+  // A translation belongs to the text it was made from; drop it so the two never mismatch.
+  const hadTranslation = Boolean(lastFetch.lyrics_translated);
+  lastFetch.lyrics_translated = null;
+  translatedActive = false;
+  renderLyrics();
+  if (hadTranslation) {
+    $("fetch-status").textContent = "Lyrics changed. Click Translate again.";
+    $("fetch-status").className = "status";
+  }
 }
 
 function renderLyrics() {
@@ -160,7 +196,8 @@ function renderLinks(links) {
   }
   for (const item of links) {
     const li = document.createElement("li");
-    li.className = "link-item";
+    const blocked = item.fetchable === false;
+    li.className = blocked ? "link-item blocked" : "link-item";
     const host = hostLabel(item.link);
     const inner = document.createElement("div");
     inner.className = "link-item-inner";
@@ -171,6 +208,8 @@ function renderLinks(links) {
       <span class="link-title">${escapeHtml(item.title || item.link)}</span>
       <span class="link-snippet">${escapeHtml(item.snippet || "")}</span>
       <span class="link-host ${host.className}">${escapeHtml(host.text)}</span>
+      ${blocked ? '<span class="link-blocked-note">blocks the app · use Open</span>' : ""}
+      ${item.untested && !blocked ? '<span class="link-untested-note">untested site · fetch may fail</span>' : ""}
     `;
     selectBtn.addEventListener("click", () => selectLink(item, li));
     const openA = document.createElement("a");
@@ -194,7 +233,6 @@ function escapeHtml(text) {
 
 function clearSelection() {
   selectedLink = null;
-  $("btn-fetch").disabled = true;
   const openSel = $("selected-open-url");
   openSel.classList.add("hidden");
   openSel.href = "#";
@@ -205,13 +243,20 @@ function selectLink(item, liEl) {
   document.querySelectorAll(".link-item").forEach((el) => el.classList.remove("selected"));
   liEl.classList.add("selected");
   selectedLink = item;
-  $("btn-fetch").disabled = false;
+  const blocked = item.fetchable === false;
   const openSel = $("selected-open-url");
   openSel.href = item.link;
   openSel.classList.remove("hidden");
   $("selected-label").textContent = item.title || item.link;
-  $("fetch-status").textContent = "";
   $("fetch-status").className = "status";
+  if (blocked) {
+    fetchSeq += 1; // abandon any fetch still in flight for a previous link
+    resetLyricsPanel(INPUT_MODES.search.empty);
+    $("fetch-status").textContent =
+      "This site blocks the app. Open it in your browser, copy the lyrics, then use the Paste tab. Or try Find by title.";
+    return;
+  }
+  fetchLyrics(item.link);
 }
 
 async function runIdentify() {
@@ -228,12 +273,13 @@ async function runIdentify() {
   status.className = "status";
   $("links-list").innerHTML = "";
   clearSelection();
-  resetLyricsPanel("Select a link, then click Fetch lyrics.");
+  fetchSeq += 1;
+  resetLyricsPanel(INPUT_MODES.search.empty);
   try {
     saveApiBase();
     const data = await apiPost("/v1/identify", {
       lyrics_snippet: snippet,
-      max_results: Number($("max-results").value) || 10,
+      max_results: Number($("max-results").value) || 25,
     });
     renderLinks(data.links || []);
     status.textContent = `${(data.links || []).length} link(s) · session ${data.session_id?.slice(0, 8) ?? ""}`;
@@ -271,28 +317,154 @@ function showLoadedLyrics(message) {
   status.className = "status ok";
 }
 
+const INPUT_MODES = {
+  search: { flow: "search-flow", tab: "mode-search", empty: "Click a link to fetch its lyrics." },
+  paste: { flow: "paste-flow", tab: "mode-paste", empty: "Paste lyrics on the left, then click Load lyrics." },
+  title: { flow: "title-flow", tab: "mode-title", empty: "Search by title on the left, then click a version." },
+};
+
 function setInputMode(mode) {
-  inputMode = mode === "paste" ? "paste" : "search";
-  const searchFlow = $("search-flow");
-  const pasteFlow = $("paste-flow");
-  const tabSearch = $("mode-search");
-  const tabPaste = $("mode-paste");
+  inputMode = INPUT_MODES[mode] ? mode : "search";
+  fetchSeq += 1; // a fetch still in flight must not land in another tab
   const isSearch = inputMode === "search";
-
-  searchFlow.classList.toggle("hidden", !isSearch);
-  pasteFlow.classList.toggle("hidden", isSearch);
-  tabSearch.classList.toggle("active", isSearch);
-  tabPaste.classList.toggle("active", !isSearch);
-  tabSearch.setAttribute("aria-selected", String(isSearch));
-  tabPaste.setAttribute("aria-selected", String(!isSearch));
-
-  if (isSearch) {
-    resetLyricsPanel("Select a link, then click Fetch lyrics.");
-  } else {
-    resetLyricsPanel("Paste lyrics on the left, then click Load lyrics.");
+  for (const [name, ids] of Object.entries(INPUT_MODES)) {
+    const active = name === inputMode;
+    $(ids.flow).classList.toggle("hidden", !active);
+    $(ids.tab).classList.toggle("active", active);
+    $(ids.tab).setAttribute("aria-selected", String(active));
   }
+  resetLyricsPanel(INPUT_MODES[inputMode].empty);
+  $("fetch-status").textContent = "";
+  $("fetch-status").className = "status";
+  if (inputMode === "title") prefillTitleSearch();
   document.querySelector(".fetch-bar")?.classList.toggle("hidden", !isSearch);
   $("selected-label")?.classList.toggle("hidden", !isSearch);
+}
+
+/** Best-effort tidy of a search-result page title, e.g. "Sinach – Way Maker Lyrics | Zion Lyrics". */
+function cleanLinkTitle(raw) {
+  return (raw || "")
+    .split(/\s[|•·]\s/)[0] // drop " | Site name"
+    .replace(/\s[-–—]\s[^-–—]*\.(com|net|org|ng)\b.*$/i, "") // drop " - SITE.COM"
+    .replace(/\s*\(?\blyrics\b.*$/i, "") // drop "Lyrics" and anything after it
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Suggest a title from the selected link, unless the user has typed their own. */
+function prefillTitleSearch() {
+  const input = $("title-search-title");
+  const userEdited = input.value.trim() !== "" && input.value !== titleAutoFill;
+  if (userEdited || !selectedLink) return;
+  const suggestion = cleanLinkTitle(selectedLink.title);
+  if (!suggestion) return;
+  input.value = suggestion;
+  titleAutoFill = suggestion;
+}
+
+function renderTitleResults(results) {
+  lastTitleResults = results;
+  const selectedId = lastFetch?.title_result_id;
+  const list = $("title-results");
+  list.innerHTML = "";
+  for (const item of results) {
+    const li = document.createElement("li");
+    li.className = item.id === selectedId ? "link-item selected" : "link-item";
+    const inner = document.createElement("div");
+    inner.className = "link-item-inner";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "link-select-btn";
+    const details = [item.album, `${countLines(pickRepeats(item))} lines`].filter(Boolean).join(" · ");
+    btn.innerHTML = `
+      <span class="link-title">${escapeHtml(item.title)}</span>
+      <span class="link-snippet">${escapeHtml(item.artist || "Unknown artist")}</span>
+      <span class="link-host">${escapeHtml(details)}</span>
+    `;
+    btn.addEventListener("click", () => loadTitleResult(item, li));
+    inner.appendChild(btn);
+    li.appendChild(inner);
+    list.appendChild(li);
+  }
+}
+
+async function runTitleSearch() {
+  const title = $("title-search-title").value.trim();
+  const artist = $("title-search-artist").value.trim();
+  const status = $("title-search-status");
+  const btn = $("btn-title-search");
+  if (title.length < 2) {
+    status.textContent = "Enter the song title.";
+    status.className = "status error";
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = "Searching…";
+  status.className = "status";
+  $("title-results").innerHTML = "";
+  lastTitleResults = [];
+  resetLyricsPanel(INPUT_MODES.title.empty);
+  try {
+    saveApiBase();
+    const data = await apiPost("/v1/lyrics/by-title", { title, artist });
+    const results = data.results || [];
+    renderTitleResults(results);
+    if (results.length) {
+      status.textContent = `${results.length} version(s). Click one to load it.`;
+      status.className = "status ok";
+    } else {
+      status.textContent = artist
+        ? "No match. Check the spelling, or try without the artist."
+        : "No match. Check the spelling, or go back to Search snippet.";
+      status.className = "status error";
+    }
+  } catch (err) {
+    status.textContent = err.message;
+    status.className = "status error";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+const BREAKS_NOTE = " Verse breaks were chosen automatically. Check them.";
+
+async function loadTitleResult(item, liEl) {
+  const seq = ++fetchSeq;
+  document.querySelectorAll("#title-results .link-item").forEach((el) => el.classList.remove("selected"));
+  liEl.classList.add("selected");
+  if (item.lyrics_raw) {
+    // This version has no verse breaks; have the server work them out (once per version).
+    resetLyricsPanel("Loading…");
+    $("fetch-status").textContent = "Working out the verse breaks…";
+    $("fetch-status").className = "status";
+    try {
+      const data = await apiPost("/v1/lyrics/normalize", { lyrics_plain: item.lyrics_raw });
+      item.lyrics_plain = data.lyrics_plain || item.lyrics_plain;
+      item.lyrics_no_repeats = data.lyrics_no_repeats || item.lyrics_no_repeats;
+      item.breaks_added = Boolean(data.breaks_added);
+      item.lyrics_raw = "";
+    } catch {
+      // Keep the evenly split lyrics we already have.
+    }
+    if (seq !== fetchSeq) return;
+  }
+  lastFetch = {
+    title: item.title || "Unknown Title",
+    author: item.artist || "",
+    lyrics_plain: item.lyrics_plain,
+    lyrics_no_repeats: item.lyrics_no_repeats,
+    lyrics_translated: null,
+    url: null,
+    title_result_id: item.id,
+    provenance: { source: "lrclib", fallback_used: false },
+  };
+  translatedActive = false;
+  setLyricsMeta(lastFetch.title, lastFetch.author, lastFetch.provenance, null);
+  await checkLocalCapabilities();
+  if (seq !== fetchSeq) return;
+  showLoadedLyrics("Lyrics loaded. Check this is the version you want." + (item.breaks_added ? BREAKS_NOTE : ""));
+  // Line counts in the list may have changed for this version.
+  renderTitleResults(lastTitleResults);
 }
 
 async function loadPastedLyrics() {
@@ -321,6 +493,7 @@ async function loadPastedLyrics() {
       title: title || "Unknown Title",
       author,
       lyrics_plain: normalized,
+      lyrics_no_repeats: data.lyrics_no_repeats || "",
       lyrics_translated: null,
       url: null,
       provenance: { source: "pasted", fallback_used: false },
@@ -328,7 +501,9 @@ async function loadPastedLyrics() {
     translatedActive = false;
     $("paste-lyrics").value = normalized;
     setLyricsMeta(lastFetch.title, lastFetch.author, lastFetch.provenance, null);
-    showLoadedLyrics("Lyrics loaded and formatted. Click Translate if needed.");
+    showLoadedLyrics(
+      "Lyrics loaded and formatted. Click Translate if needed." + (data.breaks_added ? BREAKS_NOTE : "")
+    );
     await checkLocalCapabilities();
     status.textContent = "Loaded.";
     status.className = "status ok";
@@ -359,6 +534,7 @@ function provenanceLabel(prov) {
 }
 
 async function fetchLyrics(url) {
+  const seq = ++fetchSeq;
   const status = $("fetch-status");
   status.textContent = "Fetching lyrics…";
   status.className = "status";
@@ -366,19 +542,22 @@ async function fetchLyrics(url) {
   $("fetch-actions").classList.add("hidden");
   try {
     const data = await apiPost("/v1/lyrics/fetch", { url });
+    if (seq !== fetchSeq) return; // a newer click took over
     lastFetch = { ...data, url, lyrics_translated: null };
     translatedActive = false;
     setLyricsMeta(data.title, data.author, data.provenance, url);
     await checkLocalCapabilities();
     showLoadedLyrics(
-      ewImportAvailable
+      (ewImportAvailable
         ? "Lyrics loaded. Review before importing to EasyWorship."
-        : "Lyrics loaded. Use copy/download, or run import on Windows (desktop.py)."
+        : "Lyrics loaded. Use copy/download, or run import on Windows (desktop.py).") +
+        (data.breaks_added ? BREAKS_NOTE : "")
     );
   } catch (err) {
+    if (seq !== fetchSeq) return;
     status.textContent = err.message;
     status.className = "status error";
-    resetLyricsPanel("Fetch failed. Try another link (AZ or Genius preferred).");
+    resetLyricsPanel("Fetch failed. Try another link, or use Find by title.");
   }
 }
 
@@ -662,13 +841,13 @@ async function translateLyrics() {
     const res = await fetch(`${translateBase()}/v1/translate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lyrics_plain: lastFetch.lyrics_plain, target_lang: "en" }),
+      body: JSON.stringify({ lyrics_plain: baseLyricsText(), target_lang: "en" }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(formatApiError(data.detail ?? data));
     }
-    lastFetch.lyrics_translated = data.lyrics_translated || lastFetch.lyrics_plain;
+    lastFetch.lyrics_translated = data.lyrics_translated || baseLyricsText();
     translatedActive = true;
     renderLyrics();
     status.textContent = data.lines_translated
@@ -712,9 +891,21 @@ function init() {
     checkTranslateHealth();
   });
 
+  $("remove-repeats").checked = localStorage.getItem(REMOVE_REPEATS_KEY) !== "0";
+  $("remove-repeats").addEventListener("change", onRemoveRepeatsChange);
   $("btn-identify").addEventListener("click", runIdentify);
   $("mode-search").addEventListener("click", () => setInputMode("search"));
   $("mode-paste").addEventListener("click", () => setInputMode("paste"));
+  $("mode-title").addEventListener("click", () => setInputMode("title"));
+  $("btn-title-search").addEventListener("click", runTitleSearch);
+  for (const id of ["title-search-title", "title-search-artist"]) {
+    $(id).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runTitleSearch();
+      }
+    });
+  }
   $("btn-load-paste").addEventListener("click", loadPastedLyrics);
   $("paste-lyrics").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
@@ -727,9 +918,6 @@ function init() {
       e.preventDefault();
       runIdentify();
     }
-  });
-  $("btn-fetch").addEventListener("click", () => {
-    if (selectedLink?.link) fetchLyrics(selectedLink.link);
   });
   $("btn-copy").addEventListener("click", copyLyrics);
   $("btn-download").addEventListener("click", downloadEwFile);

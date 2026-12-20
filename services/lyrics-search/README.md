@@ -83,5 +83,46 @@ services/lyrics-search/
 ## Notes
 
 - `GENIUS_ACCESS_TOKEN` — optional; [Genius API client](https://genius.com/api-clients) for Genius links on fetch (often blocked from cloud servers).
+
+## How lyrics are spaced into slides
+
+All three sources (website fetch, find by title, pasted text) go through `app/lyrics_spacing.py`:
+
+1. Split into stanzas at blank lines and section labels (`Chorus`, `[verse 1]`, `VERSE:`); labels are removed.
+2. Split any stanza longer than 4 lines into the fewest blocks of at most 4, sized evenly (5 -> 3+2, 6 -> 3+3, 9 -> 3+3+3), so no slide is left with a single stray line.
+3. One blank line between blocks; each block is a slide.
+
+For website pages, Gemini is told to keep the page's own stanzas rather than regroup lines, and `_html_to_text` keeps
+the page's paragraph breaks so those stanzas survive.
+
+When a stretch of more than 8 lines has no break, the text has lost its verse structure. `app/structure.py` then asks
+Gemini (`providers/gemini_structure.py`) where the stanza breaks go. Gemini returns line numbers only and the app
+applies them, so the wording cannot change; the 4-line limit is applied afterwards as usual. If Gemini is unavailable
+the lyrics are just split evenly. Responses say `breaks_added: true` when this happened. Find-by-title results skip
+this step (a search returns many versions) and carry `lyrics_raw` instead; the UI sends that to
+`/v1/lyrics/normalize` when a version is picked.
+
+Every lyrics response also carries `lyrics_no_repeats`: the same slides with any slide that already appeared removed
+(compared ignoring case and punctuation), so a chorus written out four times shows once. The UI's
+"Remove repeated sections" checkbox (on by default) picks between the two.
+
+## Find by title (LRCLIB)
+
+`POST /v1/lyrics/by-title` with `{ "title": "Way Maker", "artist": "Sinach" }` (artist optional) looks the song up in
+[LRCLIB](https://lrclib.net), a free community lyrics database: no key, no web page to scrape, no Gemini call.
+It returns every distinct version that has lyrics, already formatted for projection, exact title matches first.
+LRCLIB matches titles and artists only; it cannot search by a line of lyrics, so it does not replace identify.
+Coverage is good for well-known worship songs and hymns, patchy for Nigerian gospel.
+
+## Which sites show up, and in what order
+
+Identify keeps only links from the sites listed in `app/search_parse.py`, in three groups:
+
+- `FETCHABLE_HOSTS`: the server can download the lyrics; shown first.
+- `UNPROVEN_HOSTS`: not confirmed either way; shown next.
+- Unlisted sites: a result from any other site is kept only if its title or address contains "lyric"; marked `"untested": true` and shown after the listed sites. This is how a rare song on one small blog still shows up. Video, streaming and known-blocked sites are dropped (`_SKIP_HOSTS`).
+- `BLOCKED_HOSTS` (Genius, AZLyrics, Musixmatch, ...): bot-walled, so fetch cannot work. Shown last with `"fetchable": false`; the UI greys them out and offers Open instead of Fetch.
+
+DuckDuckGo's order is kept inside each group. When a site starts or stops blocking, move its name between the sets.
 - `GEMINI_API_KEY` — required for fetch: page extract via direct fetch + reader proxy fallback.
 - Always preview lyrics in the client before calling `songimport.py`.

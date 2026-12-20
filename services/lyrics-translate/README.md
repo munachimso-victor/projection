@@ -40,14 +40,27 @@ Response:
 { "lyrics_translated": "Olúwa mi\n(My Lord)\nYou are holy", "lines_translated": 1, "target_lang": "en" }
 ```
 
-`GET /healthz` → `{ "ok": true, "gemini_configured": true, "model": "gemini-2.0-flash" }`
+The response also has `"model"`: the Gemini model that actually produced the translation.
+
+`GET /healthz` → `{ "ok": true, "gemini_configured": true, "model": "gemini-4-helium", "models": ["gemini-4-helium", "gemini-3.8-flash", "gemini-3.1-flash-lite"] }`
+
+## Model fallback
+
+Models in `GEMINI_MODELS` are tried in order. A model that says it is overloaded (503) gets one retry
+after 2s; any other failure (429 daily limit, timeout, unusable reply) moves straight to the next model,
+because retrying would only spend more of the free daily quota (failed calls count against it).
+Every model but the last gives up early enough to leave the next one 12s (Gemini rejects time limits under 10s), and all attempts
+together stay within `TRANSLATE_TIME_BUDGET_SECONDS`.
+
+Free-tier limits seen on our key (Dec 2026): Helium and 3.8 Flash 5/min and 20/day; 3.1 Flash-Lite 15/min and 500/day.
 
 ## Config (env)
 
 | Var | Default | Notes |
 |-----|---------|-------|
 | `GEMINI_API_KEY` | — | required |
-| `GEMINI_MODEL` | `gemini-2.0-flash` | |
+| `GEMINI_MODELS` | `gemini-4-helium,gemini-3.8-flash,gemini-3.1-flash-lite` | fallback chain, in order; a single `GEMINI_MODEL` still works |
+| `TRANSLATE_TIME_BUDGET_SECONDS` | `55` | total time for all attempts |
 | `TRANSLATE_TARGET_LANG` | `en` | |
 | `TRANSLATED_MAX_LINES` | `6` | max lines per bilingual slide |
 | `ALLOWED_ORIGINS` | localhost:3001 / 127.0.0.1:3001 | CORS; add your production UI origin |

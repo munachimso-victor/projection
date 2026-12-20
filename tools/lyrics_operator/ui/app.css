@@ -264,6 +264,34 @@ button:disabled {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.link-item.blocked .link-title,
+.link-item.blocked .link-snippet,
+.link-item.blocked .link-host {
+  opacity: 0.5;
+}
+
+.link-blocked-note {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--warn);
+}
+
+.repeats-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0;
+  cursor: pointer;
+}
+
+.link-untested-note {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
 .link-item-inner {
   display: flex;
   align-items: stretch;
