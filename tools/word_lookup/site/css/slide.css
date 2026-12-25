@@ -1,0 +1,32 @@
+/* Fonts shipped with the app, so Hebrew and Greek look the same on every computer.
+   Both are under the SIL Open Font License 1.1 (see the fonts folder). */
+@font-face { font-family: "WL Original"; src: url("../fonts/GentiumPlus-Regular.ttf") format("truetype"); font-display: block; unicode-range: U+0370-03FF, U+1F00-1FFF, U+0300-036F, U+2019, U+1FBD; }
+@font-face { font-family: "WL Original"; src: url("../fonts/NotoSerifHebrew.ttf") format("truetype"); font-weight: 100 900; font-display: block; unicode-range: U+0590-05FF, U+FB1D-FB4F; }
+
+/* The projected slide. All sizes are in em, so one font size scales everything;
+   slide.js picks that size so the text fills the slide. */
+.slide {
+  --slide-gold: #e9c46a;
+  position: absolute; inset: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  padding: 4.5%;
+  background: #0b0f15; color: #f4f6f9; overflow: hidden;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+.slide.slide-empty { background: transparent; }
+.slide-content { width: 100%; text-align: center; line-height: 1.25; overflow-wrap: break-word; }
+.slide-ref { font-size: .5em; color: #9fb0c5; letter-spacing: .04em; }
+.slide-english { font-size: .95em; font-weight: 600; margin-top: .15em; }
+.slide-original { white-space: nowrap; font-family: "WL Original", "Times New Roman", serif; font-weight: 500; font-size: 2.3em; line-height: 1.35; color: var(--slide-gold); }
+.slide-sound { font-size: .8em; font-style: italic; color: #d5dde8; }
+.slide-lemma { font-size: .6em; color: #9fb0c5; margin-top: .2em; }
+.slide-lemma-word { font-family: "WL Original", "Times New Roman", serif; font-size: 1.25em; color: var(--slide-gold); unicode-bidi: isolate; }
+.slide-short { font-size: .95em; margin-top: .35em; }
+.slide-lines { list-style: none; margin: .4em 0 0; padding: 0; font-size: .68em; line-height: 1.3; }
+.slide-lines li + li { margin-top: .25em; }
+.slide-meta { font-size: .45em; color: #9fb0c5; margin-top: .6em; }
+/* Several words on one slide. */
+.slide-content[data-layout="columns"] { display: grid; grid-template-columns: repeat(var(--words), minmax(0, 1fr)); column-gap: 1.2em; align-items: start; }
+.slide-content[data-layout="columns"] .slide-word + .slide-word { border-left: .04em solid #2f3b4d; padding-left: 1.2em; }
+.slide-content[data-layout="rows"] .slide-word + .slide-word { border-top: .04em solid #2f3b4d; margin-top: .5em; padding-top: .5em; }
+.slide-content[data-layout="pairs"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.2em; row-gap: .7em; align-items: start; }

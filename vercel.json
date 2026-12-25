@@ -3,7 +3,7 @@
   "functions": {
     "index.py": {
       "maxDuration": 120,
-      "excludeFiles": "{venv/**,.venv/**,services/*/.venv/**,deploy/**,tools/ew_song_writer/**,tools/lyrics_operator/desktop/**,**/__pycache__/**,**/*.md}"
+      "excludeFiles": "{venv/**,.venv/**,services/*/.venv/**,deploy/**,tools/ew_song_writer/**,tools/lyrics_operator/desktop/**,tools/word_lookup/**,**/__pycache__/**,**/*.md}"
     }
   }
 }

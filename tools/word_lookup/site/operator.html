@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Word Lookup · Operator</title>
+    <link rel="stylesheet" href="css/operator.css?v=12" />
+    <link rel="stylesheet" href="css/slide.css?v=12" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Word Lookup</h1>
+      <p>Hebrew and Greek behind a King James verse</p>
+      <form id="link-form" class="link" autocomplete="off">
+        <span id="link-status" class="link-status">Checking…</span>
+        <input id="passcode" type="password" placeholder="Passcode" autocomplete="off" class="hidden" />
+        <button type="submit" id="btn-passcode" class="hidden">Save passcode</button>
+      </form>
+    </header>
+
+    <main class="layout">
+      <section class="panel">
+        <form id="ref-form" class="ref-row" autocomplete="off">
+          <label for="ref-input">Verse or words</label>
+          <input id="ref-input" type="text" placeholder="John 3:16, or words from the verse" spellcheck="false" autofocus />
+          <button type="submit" class="primary">Show</button>
+          <button type="button" id="btn-prev" title="Previous verse" disabled>‹ Previous</button>
+          <button type="button" id="btn-next" title="Next verse" disabled>Next ›</button>
+        </form>
+        <p id="ref-status" class="status" role="status"></p>
+        <ol id="results" class="results hidden"></ol>
+
+        <h2 id="verse-label" class="verse-label"></h2>
+        <p id="verse" class="verse"></p>
+        <p id="verse-hint" class="hint hidden">Click a highlighted word. Plain words have no Hebrew or Greek word of their own.</p>
+
+        <div id="entry" class="entry hidden">
+          <div id="entry-choices" class="choices hidden"></div>
+          <div class="entry-head">
+            <span id="entry-form" class="original"></span>
+            <span id="entry-sound" class="sound"></span>
+          </div>
+          <p id="entry-short" class="short"></p>
+          <p id="entry-meta" class="meta"></p>
+          <p id="entry-lemma" class="meta"></p>
+          <h3>Full definition</h3>
+          <p class="hint">Click a line to put it on screen; click it again to take it off. For part of a line, highlight the words and press <b>Add highlighted words</b>.</p>
+          <div id="entry-full" class="full"></div>
+          <div class="controls pick-controls">
+            <button type="button" id="btn-add-selection">Add highlighted words</button>
+            <button type="button" id="btn-clear-picks">Remove all picked lines</button>
+          </div>
+          <div class="controls pick-controls">
+            <button type="button" id="btn-keep" class="primary">Keep on screen and add another word</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel side">
+        <h2>On screen</h2>
+        <div class="controls">
+          <button type="button" id="btn-clear">Clear screen</button>
+        </div>
+        <ul id="on-screen" class="on-screen"></ul>
+        <form id="save-form" class="save-row" autocomplete="off">
+          <input id="save-name" type="text" placeholder="Name for this slide" maxlength="80" />
+          <button type="submit" id="btn-save" disabled>Save slide</button>
+        </form>
+        <div class="controls">
+          <span class="hint">Preview shape</span>
+          <div class="toggle" role="group" aria-label="Preview shape">
+            <button type="button" id="shape-wide" class="active">16:9</button>
+            <button type="button" id="shape-square">1:1</button>
+          </div>
+        </div>
+        <div id="preview" class="preview wide">
+          <div id="preview-slide"></div>
+          <div id="preview-empty" class="preview-empty">Nothing on screen</div>
+        </div>
+        <p class="hint">A small model of the projector screen. Open the <a href="view.html" target="_blank" rel="noopener">screen page</a> in another window to see it full size; it follows this page.</p>
+        <h2 class="saved-title">Saved slides</h2>
+        <p id="saved-empty" class="hint">None yet. Put words on the screen, then press <b>Save slide</b> to keep them for another day.</p>
+        <ul id="saved-list" class="saved-list"></ul>
+      </aside>
+    </main>
+
+    <footer class="credit">
+      Hebrew and Greek data from STEPBible.org (Tyndale House, Cambridge), CC BY 4.0.
+      King James Version text with Strong's numbers from eBible.org (public domain).
+      Fonts: Gentium Plus (SIL International) and Noto Serif Hebrew (The Noto Project Authors), SIL Open Font License 1.1.
+    </footer>
+
+    <script src="js/operator.js?v=12" type="module"></script>
+  </body>
+</html>
